@@ -1,0 +1,57 @@
+name: Deploy fribbels/hsr-optimizer to EdgeOne Pages
+
+on:
+  schedule:
+    - cron: '0 */8 * * *' # 每 8 小时自动执行一次
+  workflow_dispatch: # 允许在页面手动点击运行
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      # 直接从上游原作者仓库检出代码，你的本地仓库仅存放本脚本，无需拉取合并
+      - name: Checkout Upstream Repo
+        uses: actions/checkout@v4
+        with:
+          repository: fribbels/hsr-optimizer # 替换为实际上游组织/项目名
+          ref: main
+
+      # 复用原仓库中抓取 leaderboard 数据的依赖逻辑
+      - name: Fetch leaderboard data
+        run: |
+          git fetch origin leaderboard-data --depth=1
+          mkdir -p public/leaderboard
+          git show origin/leaderboard-data:main/leaderboard.json > public/leaderboard/leaderboard.json
+          git show origin/leaderboard-data:main/leaderboard-timeline.json > public/leaderboard/leaderboard-timeline.json
+
+      # 修正前端路由：EdgeOne 默认部署在根目录 (/)，需替换掉针对 GitHub Pages 的特殊子目录
+      - name: Find and Replace vite page
+        uses: jacobtomlinson/gha-find-replace@v3
+        with:
+          find: "base: '/hsr-optimizer'"
+          replace: "base: ''"
+          include: 'vite.config.ts'
+          
+      - name: Find and Replace router path
+        uses: jacobtomlinson/gha-find-replace@v3
+        with:
+          find: 'const BASE_PATH: BasePath = BasePath.MAIN'
+          replace: "const BASE_PATH = ''"
+          include: 'src/lib/tabs/navigation/constants.ts'
+
+      # 配置 Node 环境及安装依赖 (与 maindeploy.yml 保持一致)
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26 
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # 使用 EdgeOne CLI 执行部署
+      - name: Deploy to EdgeOne Pages
+        run: npx edgeone pages deploy ./dist -n hsr-optimizer -t ${{ secrets.EDGEONE_API_TOKEN }}
