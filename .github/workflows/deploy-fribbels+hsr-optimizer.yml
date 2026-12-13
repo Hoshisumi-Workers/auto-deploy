@@ -1,8 +1,6 @@
 name: Deploy fribbels/hsr-optimizer to EdgeOne Pages
 
 on:
-  schedule:
-    - cron: '0 */8 * * *' # 每 8 小时自动执行一次
   workflow_dispatch: # 允许在页面手动点击运行
 
 jobs:
