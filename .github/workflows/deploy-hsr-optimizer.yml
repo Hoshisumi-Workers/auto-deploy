@@ -56,7 +56,7 @@ jobs:
           MAX_ATTEMPTS=4 # 1 次首次执行 + 3 次重试；若希望总共只尝试 3 次，改为 3
           for ((i=1; i<=MAX_ATTEMPTS; i++)); do
             echo "第 $i/$MAX_ATTEMPTS 次尝试部署..."
-            if npx edgeone pages deploy ./dist -n hsr-optimizer -t ${{ secrets.EDGEONE_API_TOKEN }}; then
+            if npx edgeone pages deploy ./dist -n hsr-optimizer --token ${{ secrets.EDGEONE_API_TOKEN }}; then
               echo "部署成功"
               exit 0
             fi
