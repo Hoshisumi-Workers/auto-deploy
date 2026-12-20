@@ -29,7 +29,7 @@ jobs:
           find: "base: '/hsr-optimizer'"
           replace: "base: ''"
           include: 'vite.config.ts'
-          
+
       - name: Find and Replace router path
         uses: jacobtomlinson/gha-find-replace@v3
         with:
@@ -41,7 +41,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 26 
+          node-version: 26
           cache: 'npm'
 
       - name: Install dependencies
@@ -50,6 +50,20 @@ jobs:
       - name: Build
         run: npm run build
 
-      # 使用 EdgeOne CLI 执行部署
+      # 使用 EdgeOne CLI 执行部署（首次执行 + 最多重试 3 次）
       - name: Deploy to EdgeOne Pages
-        run: npx edgeone pages deploy ./dist -n hsr-optimizer -t ${{ secrets.EDGEONE_API_TOKEN }}
+        run: |
+          MAX_ATTEMPTS=4 # 1 次首次执行 + 3 次重试；若希望总共只尝试 3 次，改为 3
+          for ((i=1; i<=MAX_ATTEMPTS; i++)); do
+            echo "第 $i/$MAX_ATTEMPTS 次尝试部署..."
+            if npx edgeone pages deploy ./dist -n hsr-optimizer -t ${{ secrets.EDGEONE_API_TOKEN }}; then
+              echo "部署成功"
+              exit 0
+            fi
+            if [ "$i" -lt "$MAX_ATTEMPTS" ]; then
+              echo "部署失败，10 秒后重试..."
+              sleep 10
+            fi
+          done
+          echo "重试次数已耗尽，部署失败"
+          exit 1
